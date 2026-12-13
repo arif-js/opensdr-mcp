@@ -1,8 +1,5 @@
-// Builds two MCP Bundles from one self-contained server (no node_modules needed):
-//   opensdr-mcp.mcpb           standard bundle: one-click install in Claude Desktop, GitHub Releases
-//   opensdr-mcp-smithery.mcpb  same server, manifest without the static tool list. Smithery
-//                              requires an inputSchema on every listed tool, which the MCPB spec
-//                              forbids, so this variant omits the list (tools_generated: true).
+// Builds a self-contained MCP Bundle (no node_modules needed):
+//   opensdr-mcp.mcpb  standard bundle: one-click install in Claude Desktop, GitHub Releases
 // Usage: npm run build:mcpb
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,7 +29,4 @@ function pack(dir, bundleManifest, output) {
 
 pack('build/mcpb', manifest, 'opensdr-mcp.mcpb');
 
-const { tools: _tools, ...withoutTools } = manifest;
-pack('build/mcpb-smithery', { ...withoutTools, tools_generated: true }, 'opensdr-mcp-smithery.mcpb');
-
-process.stderr.write('Built opensdr-mcp.mcpb and opensdr-mcp-smithery.mcpb\n');
+process.stderr.write('Built opensdr-mcp.mcpb\n');

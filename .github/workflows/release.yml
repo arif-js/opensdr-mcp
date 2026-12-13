@@ -1,46 +1,47 @@
 name: Release
 
-# Publishes to npm and then to the official MCP Registry when a version tag such
-# as v1.0.0 is pushed. No secrets: npm uses Trusted Publishing (GitHub OIDC),
-# which also attaches provenance automatically, and the MCP Registry uses
-# GitHub OIDC too. Configure the trusted publisher on npmjs.com:
-#   package opensdr-mcp → Settings → Trusted Publisher → GitHub Actions
-#   owner: arif-js · repository: opensdr-mcp · workflow: release.yml
+# Push a version tag (e.g. v1.0.2) or run manually via workflow_dispatch to verify,
+# publish to npm via OIDC Trusted Publishing, create/update the GitHub Release with the
+# .mcpb bundle, and publish server.json to the Official MCP Registry.
+#
+# npm Trusted Publisher:
+#   package: opensdr-mcp · owner: arif-js · repo: opensdr-mcp · workflow: release.yml
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # create/update GitHub Release
+  id-token: write # npm Trusted Publishing + MCP Registry OIDC
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # attach the .mcpb bundle to the GitHub Release
-      id-token: write # npm Trusted Publishing + MCP Registry GitHub OIDC login
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: '24'
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing needs npm >= 11.5.1.
-      - run: npm install -g npm@^11.5.1 && npm --version
-
-      - name: Check tag matches package.json and server.json
+      - name: Check version sync
+        id: meta
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          PKG=$(node -p "require('./package.json').version")
-          SRV=$(node -p "require('./server.json').version")
-          SRV_PKG=$(node -p "require('./server.json').packages[0].version")
-          echo "tag=$TAG package=$PKG server=$SRV server.package=$SRV_PKG"
-          if [ "$TAG" != "$PKG" ] || [ "$TAG" != "$SRV" ] || [ "$TAG" != "$SRV_PKG" ]; then
-            echo "::error::Tag v$TAG must match package.json and server.json versions."
+          pkg_version="$(node -p "require('./package.json').version")"
+          srv_version="$(node -p "require('./server.json').version")"
+          srv_pkg_version="$(node -p "require('./server.json').packages[0].version")"
+          if [ "$pkg_version" != "$srv_version" ] || [ "$pkg_version" != "$srv_pkg_version" ]; then
+            echo "::error::package.json ($pkg_version) and server.json ($srv_version / $srv_pkg_version) versions must match."
             exit 1
           fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v${pkg_version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} must match package.json version v${pkg_version}."
+            exit 1
+          fi
+          echo "version=${pkg_version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${pkg_version}" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
       - run: npm run lint
@@ -48,44 +49,40 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:pack
+      - run: npm run build:mcpb
 
-      # Skips when this exact version is already on npm (for example, the very
-      # first release published by hand before the trusted publisher existed).
-      - name: Publish to npm (Trusted Publishing)
+      - name: Publish to npm via OIDC Trusted Publisher
         run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "$NAME@$VERSION is already on npm; skipping npm publish."
+          version="${{ steps.meta.outputs.version }}"
+          if npm view "opensdr-mcp@${version}" version >/dev/null 2>&1; then
+            echo "opensdr-mcp@${version} is already on npm; skipping npm publish."
           else
-            npm publish --access public
+            npm install -g npm@^11.5.1
+            npm --version
+            npm publish --provenance --access public
           fi
 
-      - name: Install mcp-publisher (pinned)
-        run: |
-          curl -sL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.1/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
-
-      - name: Publish to the MCP Registry
-        run: |
-          ./mcp-publisher login github-oidc
-          ./mcp-publisher publish
-
-      - name: Build the MCPB bundle
-        run: npm run build:mcpb
-
-      - name: Attach the bundle to the GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Release notes = this version's section of CHANGELOG.md.
+          tag="${{ steps.meta.outputs.tag }}"
+          version="${{ steps.meta.outputs.version }}"
           node -e '
-            const v = process.env.GITHUB_REF_NAME.replace(/^v/, "");
+            const v = process.env.VERSION;
             const text = require("fs").readFileSync("CHANGELOG.md", "utf8");
             const start = text.indexOf(`## [${v}]`);
             const body = start < 0 ? "" : text.slice(text.indexOf("\n", start) + 1).split(/\n## \[|\n\[Unreleased\]:/)[0];
             const install = "**Install:** `npx -y opensdr-mcp` · one-click for Claude Desktop: download `opensdr-mcp.mcpb` below.\n\n";
             require("fs").writeFileSync("release-notes.md", install + (body.trim() || "See CHANGELOG.md."));
-          '
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "OpenSDR $GITHUB_REF_NAME" --notes-file release-notes.md
-          gh release upload "$GITHUB_REF_NAME" opensdr-mcp.mcpb --clobber
+          ' VERSION="$version"
+          gh release view "$tag" >/dev/null 2>&1 \
+            || gh release create "$tag" --title "OpenSDR $tag" --notes-file release-notes.md
+          gh release upload "$tag" opensdr-mcp.mcpb --clobber
+
+  mcp-registry:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml

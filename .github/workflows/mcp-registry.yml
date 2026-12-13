@@ -1,0 +1,36 @@
+name: MCP Registry
+
+# Publishes server.json to the MCP Registry (registry.modelcontextprotocol.io) as
+# io.github.arif-js/opensdr-mcp. Called by release.yml after npm publish, or run manually
+# via workflow_dispatch to retry. Uses GitHub OIDC (no stored token).
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # MCP Registry login
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for the version to appear on npm
+        run: |
+          version="$(node -p "require('./server.json').version")"
+          for attempt in $(seq 1 30); do
+            if npm view "opensdr-mcp@${version}" version > /dev/null 2>&1; then
+              echo "opensdr-mcp@${version} is available"
+              exit 0
+            fi
+            echo "opensdr-mcp@${version} not on npm yet (attempt ${attempt}/30)"
+            sleep 20
+          done
+          echo "opensdr-mcp@${version} did not appear on npm within 10 minutes"
+          exit 1
+      - name: Publish to the MCP Registry
+        run: |
+          curl -sL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
