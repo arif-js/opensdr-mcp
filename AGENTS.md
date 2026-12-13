@@ -1,5 +1,9 @@
 # AGENTS.md: OpenSDR guide for AI coding agents
 
+<!-- agent-protocol:start -->
+> **Maintainer notes.** If a `STATUS.md` file exists in this folder, read it before any change and update it before you finish. It holds private working notes and is not part of this repository: never commit it, and never copy from it into tracked files.
+<!-- agent-protocol:end -->
+
 This is the single source of agent instructions for every tool (Codex, Claude Code, Gemini CLI, Cursor, Copilot, …). `CLAUDE.md` and `GEMINI.md` only import this file. Edit **this** file, never those.
 
 OpenSDR is an open-source, local-first MCP server (TypeScript, Node ≥ 22.12, STDIO) that gives AI assistants SDR tools: prospecting, waterfall email enrichment, buying signals, outreach briefs, and safe staging into Instantly and HubSpot. Users bring their own API keys.
