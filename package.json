@@ -76,7 +76,7 @@
     "@vitest/coverage-v8": "5.0.4",
     "tsup": "9.0.0",
     "typescript": "7.0.2",
-    "undici": "6.29.1",
+    "undici": "8.14.1",
     "vitest": "5.0.4"
   },
   "publishConfig": {
