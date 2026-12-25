@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://raw.githubusercontent.com/arif-js/opensdr-mcp/main/docs/assets/icon.png" alt="OpenSDR icon: a person in a target with an envelope" width="112" height="112" />
+
 # OpenSDR
 
 **The open-source AI SDR for Claude and any MCP client.**
