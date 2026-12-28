@@ -13,6 +13,7 @@ Find prospects, verify their emails, spot buying signals, draft grounded outreac
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2)](https://modelcontextprotocol.io)
 [![OpenSDR MCP server on Glama](https://glama.ai/mcp/servers/arif-js/opensdr-mcp/badges/score.svg)](https://glama.ai/mcp/servers/arif-js/opensdr-mcp)
+[![GitHub stars](https://img.shields.io/github/stars/arif-js/opensdr-mcp?style=social)](https://github.com/arif-js/opensdr-mcp)
 
 [Quick start](#quick-start) · [Demo](#see-it-in-action) · [How it works](#how-it-works) · [Docs](docs/README.md) · [Contributing](#contributing)
 
@@ -165,6 +166,12 @@ Contributions are welcome, whether you write the code yourself or with an AI cod
 - **Add a provider:** data sources, sequencers and CRMs plug in behind small capability interfaces; follow [the add-provider guide](.agents/skills/add-provider/SKILL.md).
 - **Using an AI agent?** [AGENTS.md](AGENTS.md) holds the architecture rules and safety invariants. Codex, Cursor and Copilot read it automatically; Claude Code and Gemini CLI load it through `CLAUDE.md` and `GEMINI.md`.
 - **Security issues:** please report privately, see [SECURITY.md](SECURITY.md).
+
+## Support
+
+If OpenSDR helped you, please consider giving it a star on GitHub.
+
+Found a bug or have a suggestion? Open an [issue](https://github.com/arif-js/opensdr-mcp/issues).
 
 ## License
 
